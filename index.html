@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DMI Follow-up Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/msal.js/2.38.2/msal-browser.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;color:#1a1a1a;min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:2rem 1.5rem}
+h1{font-size:20px;font-weight:500;margin-bottom:4px}
+.sub{font-size:14px;color:#888;margin-bottom:1.5rem}
+.steps{display:flex;gap:0;margin-bottom:1.5rem;border-bottom:1px solid #e5e5e5;padding-bottom:1rem}
+.step{flex:1;display:flex;align-items:center;gap:6px}
+.step-num{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex-shrink:0;border:1px solid #ddd;background:#f5f5f5;color:#888}
+.step-num.active{background:#E6F1FB;color:#185FA5;border:1.5px solid #378ADD}
+.step-num.done{background:#EAF3DE;color:#3B6D11;border-color:#97C459}
+.step-label{font-size:13px;color:#888}
+.step-label.active{color:#1a1a1a;font-weight:500}
+.step-div{flex:1;height:1px;background:#e5e5e5;margin-left:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:1.5rem}
+.dropzone{border:1.5px dashed #ccc;border-radius:12px;padding:1.25rem;cursor:pointer;background:#fafafa;text-align:center;transition:all 0.15s}
+.dropzone:hover,.dropzone.drag{border-color:#378ADD;background:#E6F1FB}
+.dropzone.loaded{border-color:#97C459;background:#EAF3DE}
+.dropzone-icon{font-size:20px;margin-bottom:4px}
+.dropzone-label{font-size:14px;font-weight:500}
+.dropzone-hint{font-size:12px;color:#888;margin-top:2px}
+.loaded-name{font-size:14px;font-weight:500;color:#3B6D11}
+.field-label{font-size:13px;font-weight:500;margin-bottom:8px}
+.pou-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pou-chip{padding:8px 16px;border-radius:8px;cursor:pointer;font-size:14px;border:1px solid #ccc;background:#fafafa;transition:all 0.15s}
+.pou-chip.selected{border:2px solid #378ADD;background:#E6F1FB;color:#185FA5;font-weight:500}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.5rem}
+.card{background:#f0f0f0;border-radius:8px;padding:12px 14px}
+.card-label{font-size:12px;color:#888;margin-bottom:4px}
+.card-val{font-size:20px;font-weight:500}
+.checkbox-wrap{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:8px;border:1.5px solid #ccc;background:#fafafa;cursor:pointer;margin-bottom:1.5rem;transition:all 0.15s}
+.checkbox-wrap.checked{border-color:#378ADD;background:#E6F1FB}
+.checkbox-box{width:18px;height:18px;border-radius:4px;border:2px solid #ccc;background:transparent;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all 0.15s}
+.checkbox-box.checked{background:#378ADD;border-color:#378ADD;color:#fff;font-size:12px}
+.checkbox-title{font-size:14px;font-weight:500}
+.checkbox-sub{font-size:12px;color:#888;margin-top:2px}
+.table-wrap{overflow-x:auto;border:1px solid #e5e5e5;border-radius:8px;margin-bottom:1.5rem}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr{background:#f5f5f5;border-bottom:1px solid #e5e5e5}
+th{padding:8px 10px;text-align:left;font-weight:500;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge-red{background:#FCEBEB;color:#A32D2D;border:1px solid #F09595}
+.badge-green{background:#EAF3DE;color:#3B6D11;border:1px solid #97C459}
+.badge-amber{background:#FAEEDA;color:#854F0B;border:1px solid #EF9F27}
+.mail-panel{border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;margin-bottom:1rem}
+.mail-panel-head{background:#f5f5f5;padding:10px 14px;font-size:13px;font-weight:500;border-bottom:1px solid #e5e5e5}
+.mail-row{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #f0f0f0}
+.mail-row-label{font-size:12px;font-weight:500;width:60px;flex-shrink:0;color:#888}
+.mail-row-val{flex:1;font-size:12px;word-break:break-all}
+.copy-btn{padding:4px 12px;font-size:12px;border-radius:6px;border:1px solid #ccc;background:#fafafa;cursor:pointer;flex-shrink:0;transition:all 0.15s}
+.copy-btn.copied{background:#EAF3DE;color:#3B6D11;border-color:#97C459}
+.mail-actions{padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{padding:8px 18px;border-radius:8px;font-size:14px;cursor:pointer;border:1px solid #ccc;background:#fafafa;font-family:inherit;transition:all 0.15s}
+.btn:hover{background:#f0f0f0}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn-primary{background:#185FA5;color:#fff;border:none;font-weight:500}
+.btn-primary:hover{background:#0f4a8a}
+.btn-primary:disabled{background:#185FA5;opacity:0.4}
+.btn-success{background:#3B6D11;color:#fff;border:none;font-weight:500}
+.alert{border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:1rem}
+.alert-red{background:#FCEBEB;border:1px solid #F09595;color:#A32D2D}
+.alert-green{background:#EAF3DE;border:1px solid #97C459;color:#3B6D11}
+.alert-amber{background:#FAEEDA;border:1px solid #EF9F27;color:#854F0B}
+.alert-blue{background:#E6F1FB;border:1px solid #85B7EB;color:#185FA5}
+.preview-body{border:1px solid #e5e5e5;border-radius:8px;padding:1rem;background:#fff;font-size:13px;margin-top:1rem}
+.mono{font-family:monospace;font-size:12px}
+.muted{color:#888}
+.sending-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:999;align-items:center;justify-content:center}
+.sending-overlay.show{display:flex}
+.sending-box{background:#fff;border-radius:12px;padding:2rem;text-align:center;min-width:280px}
+.spinner{width:32px;height:32px;border:3px solid #e5e5e5;border-top-color:#185FA5;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 1rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DMI Follow-up Tool</h1>
+  <p class="sub">Delivery Methods Industrialisation — Red-parameter consolidated mailer</p>
+
+  <div class="steps" id="stepBar"></div>
+  <div id="error" class="alert alert-red" style="display:none"></div>
+  <div id="success" class="alert alert-green" style="display:none"></div>
+  <div id="stepContent"></div>
+</div>
+
+<div class="sending-overlay" id="sendingOverlay">
+  <div class="sending-box">
+    <div class="spinner"></div>
+    <div style="font-weight:500;margin-bottom:4px">Sending mail...</div>
+    <div style="font-size:13px;color:#888">Please wait</div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const AZURE_CLIENT_ID = "PASTE_CLIENT_ID_HERE";
+const AZURE_TENANT_ID = "PASTE_TENANT_ID_HERE";
+const FIXED_CC        = "2275116@cognizant.com";
+const POC_DOMAIN      = "cognizant.com";
+
+const PARAM_COLUMNS = [
+  "PM Plan baselined",
+  "Critical Practices tailored for applicable processes",
+  "Goals set for all mandatory metrics",
+  "PM Plan open for more than 30 days",
+  "Targets within ±20% from Performing benchmarks for applicable metrics",
+  "Productivity target not set as 0",
+  "Release / Sprints planned for month",
+  "Critical Practice implementation affirmation for applicable releases",
+  "Critical Practice implementation affirmation for support processes",
+  "Overall Critical Practice implementation affirmation",
+  "Metrics report submitted and approved",
+  "Overdue releases or sprints beyond 30 days",
+  "Metrics with deviation within ±50% from target",
+  "Productivity actual not reported as 0",
+  "Applicable tools subscribed for applicable capabilities",
+  "Tools & Accelerator usage affirmation for applicable releases",
+  "Tools & Accelerator usage affirmation for support process",
+  "Overall Tools & Accelerator usage affirmation",
+  "Overdue critical risk (Impact ≥ 12)",
+  "Overdue critical finding",
+  "AppLens onboarding",
+  "Deviation in MPS effort in AppLens and ESA is less than 25%",
+  "DGD updated in the month"
+];
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let state = {
+  step: 0,
+  pbiDf: null, pocDf: null,
+  pbiFile: null, pocFile: null,
+  pouCol: null, pouOptions: [], selectedPOU: "",
+  results: null,
+  includeProjectHead: true,
+  showPreview: false,
+  copyStatus: {},
+  msalInstance: null,
+  accessToken: null,
+  userAccount: null,
+};
+
+// ── MSAL INIT ────────────────────────────────────────────────────────────────
+function initMSAL() {
+  if (AZURE_CLIENT_ID === "PASTE_CLIENT_ID_HERE") return;
+  try {
+    state.msalInstance = new msal.PublicClientApplication({
+      auth: { clientId: AZURE_CLIENT_ID, tenantId: AZURE_TENANT_ID, redirectUri: window.location.origin },
+      cache: { cacheLocation: "sessionStorage" }
+    });
+  } catch(e) { console.warn("MSAL init failed:", e); }
+}
+
+async function getToken() {
+  if (!state.msalInstance) return null;
+  const scopes = ["Mail.Send", "User.Read"];
+  try {
+    const accounts = state.msalInstance.getAllAccounts();
+    if (accounts.length > 0) {
+      const res = await state.msalInstance.acquireTokenSilent({ scopes, account: accounts[0] });
+      state.userAccount = accounts[0];
+      return res.accessToken;
+    }
+    const res = await state.msalInstance.loginPopup({ scopes });
+    state.userAccount = res.account;
+    const tok = await state.msalInstance.acquireTokenSilent({ scopes, account: res.account });
+    return tok.accessToken;
+  } catch(e) {
+    try {
+      const res = await state.msalInstance.acquireTokenPopup({ scopes });
+      return res.accessToken;
+    } catch(e2) { showError("Login failed: " + e2.message); return null; }
+  }
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function normEmail(v) {
+  const s = String(v||"").trim();
+  if (!s) return "";
+  if (s.includes("@")) return s.toLowerCase();
+  return s.replace(/\s+/g,"").toLowerCase() + "@" + POC_DOMAIN;
+}
+function classifyVal(v) {
+  const s = String(v||"").trim().toLowerCase();
+  if (s==="red") return "red";
+  if (s==="green") return "green";
+  return "ignore";
+}
+function detectPOUCol(cols) {
+  const cands = ["project owning unit","pou name","owning unit","esa project owning unit","project owning unit name"];
+  for (const c of cols) if (cands.includes(c.trim().toLowerCase())) return c;
+  for (const c of cols) if (c.toLowerCase().includes("owning")||c.toLowerCase().includes("pou")) return c;
+  return null;
+}
+function findCol(row, target) {
+  const keys = Object.keys(row);
+  const t = target.toLowerCase();
+  const k = keys.find(k => k.trim().toLowerCase() === t);
+  return k ? String(row[k]||"").trim() : "";
+}
+function extractRowData(row) {
+  const poc1 = { name: findCol(row,"poc name 1"), empId: findCol(row,"poc id 1"), email: normEmail(findCol(row,"poc id 1")) };
+  const poc2 = { name: findCol(row,"poc name 2"), empId: findCol(row,"poc id 2"), email: normEmail(findCol(row,"poc id 2")) };
+  const pocs = [poc1,poc2].filter(p=>p.name||p.empId);
+  return {
+    pocs,
+    projectHeadName:  findCol(row,"project head name"),
+    projectHeadEmail: normEmail(findCol(row,"project head id"))
+  };
+}
+function showError(msg) {
+  const el = document.getElementById("error");
+  el.textContent = msg; el.style.display = msg ? "block" : "none";
+}
+function showSuccess(msg) {
+  const el = document.getElementById("success");
+  el.textContent = msg; el.style.display = msg ? "block" : "none";
+  if (msg) setTimeout(()=>{ el.style.display="none"; }, 5000);
+}
+
+// ── FILE READING ─────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/);
+  const headers = splitLine(lines[0]);
+  return lines.slice(1).filter(l=>l.trim()).map(line=>{
+    const vals = splitLine(line); const obj={};
+    headers.forEach((h,i)=>{ obj[h]=vals[i]??""; });
+    return obj;
+  });
+}
+function splitLine(line) {
+  const out=[]; let cur=""; let inQ=false;
+  for (let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"'){inQ=!inQ;}
+    else if(ch===","&&!inQ){out.push(cur.trim());cur="";}
+    else cur+=ch;
+  }
+  out.push(cur.trim()); return out;
+}
+function readFile(file) {
+  return new Promise((res,rej)=>{
+    const ext = file.name.split(".").pop().toLowerCase();
+    if (ext==="csv") {
+      const r=new FileReader();
+      r.onload=e=>res(parseCSV(e.target.result));
+      r.onerror=()=>rej(new Error("CSV read failed"));
+      r.readAsText(file);
+    } else {
+      const r=new FileReader();
+      r.onload=e=>{
+        try {
+          const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+          res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""}));
+        } catch(err){rej(err);}
+      };
+      r.onerror=()=>rej(new Error("XLSX read failed"));
+      r.readAsArrayBuffer(file);
+    }
+  });
+}
+
+// ── MAIL BODY ────────────────────────────────────────────────────────────────
+function buildMailBody(redRows, pct, includeProjectHead) {
+  const today = new Date().toISOString().slice(0,10);
+  const th = "padding:8px 10px;border:1px solid #ccc;background:#1a3c6e;color:#fff;text-align:left;font-size:13px;white-space:nowrap;";
+  const td = "padding:7px 10px;border:1px solid #ddd;font-size:13px;vertical-align:top;";
+  const tdr= "padding:7px 10px;border:1px solid #ddd;font-size:13px;vertical-align:top;color:#A32D2D;font-weight:500;text-align:center;";
+  const rows = redRows.map((r,i)=>{
+    const bg = i%2===0?"#ffffff":"#f9f9f9";
+    const poc = r.POCs.map(p=>p.name).filter(Boolean).join(", ")||"—";
+    const params = r.RedParams.length===1 ? r.RedParams[0] : r.RedParams.map((p,i)=>(i+1)+". "+p).join("<br>");
+    return "<tr style='background:"+bg+"'>"
+      +"<td style='"+td+"background:"+bg+"'>"+( r["ESA Project ID"]||"")+"</td>"
+      +"<td style='"+td+"background:"+bg+"'>"+(r["ESA Project Name"]||"")+"</td>"
+      +"<td style='"+td+"background:"+bg+"'>"+poc+"</td>"
+      +"<td style='"+tdr+"background:"+bg+"'>"+r.RedParams.length+"</td>"
+      +"<td style='"+td+"background:"+bg+"'>"+params+"</td>"
+      +"</tr>";
+  }).join("");
+  return "<p style='font-family:Calibri,Arial,sans-serif;font-size:14px;'>Hi all,</p>"
+    +"<p style='font-family:Calibri,Arial,sans-serif;font-size:14px;'>Please find below the consolidated DMI follow-up for <strong>Red</strong> items as of "+today+".<br><strong>ISG BFS Completion:</strong> "+pct+"</p>"
+    +"<table style='border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;'>"
+    +"<thead><tr>"
+    +"<th style='"+th+"'>ESA Project ID</th>"
+    +"<th style='"+th+"'>ESA Project Name</th>"
+    +"<th style='"+th+"'>POC Name(s)</th>"
+    +"<th style='"+th+"'>No. of Red Parameters</th>"
+    +"<th style='"+th+"'>Parameters in Red</th>"
+    +"</tr></thead><tbody>"+rows+"</tbody></table>";
+}
+
+function getEmailFields() {
+  if (!state.results) return {to:[],cc:[]};
+  const toSet=new Set(), ccSet=new Set([FIXED_CC]);
+  state.results.redRows.forEach(r=>{
+    r.POCs.forEach(p=>{ if(p.email&&p.email.includes("@")) toSet.add(p.email); });
+    if (state.includeProjectHead && r.projectHeadEmail && r.projectHeadEmail.includes("@"))
+      ccSet.add(r.projectHeadEmail);
+  });
+  return {to:[...toSet],cc:[...ccSet]};
+}
+
+// ── SEND MAIL via Graph API ───────────────────────────────────────────────────
+async function sendMail() {
+  showError(""); showSuccess("");
+  const token = await getToken();
+  if (!token) return;
+
+  const {to,cc}  = getEmailFields();
+  const pou      = state.selectedPOU || "ISG BFS GROUP";
+  const subject  = "Action Required: DMI Activities pending for " + pou;
+  const htmlBody = buildMailBody(state.results.redRows, state.results.pct, state.includeProjectHead);
+
+  const toRecips = to.map(e=>({emailAddress:{address:e}}));
+  const ccRecips = cc.map(e=>({emailAddress:{address:e}}));
+
+  document.getElementById("sendingOverlay").classList.add("show");
+  try {
+    const res = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
+      method: "POST",
+      headers: { "Authorization":"Bearer "+token, "Content-Type":"application/json" },
+      body: JSON.stringify({
+        message: {
+          subject,
+          body: { contentType:"HTML", content:htmlBody },
+          toRecipients: toRecips,
+          ccRecipients: ccRecips,
+        },
+        saveToSentItems: true
+      })
+    });
+    if (res.status===202||res.ok) {
+      showSuccess("Mail sent successfully to "+to.length+" recipient(s)!");
+    } else {
+      const err = await res.json().catch(()=>({}));
+      showError("Send failed: "+(err.error?.message||res.statusText));
+    }
+  } catch(e) {
+    showError("Send failed: "+e.message);
+  }
+  document.getElementById("sendingOverlay").classList.remove("show");
+  render();
+}
+
+// ── PROCESS DATA ─────────────────────────────────────────────────────────────
+function processData() {
+  showError("");
+  let df = [...state.pbiDf];
+  if (state.pouCol && state.selectedPOU)
+    df = df.filter(r=>String(r[state.pouCol]||"").trim().toUpperCase()===state.selectedPOU.toUpperCase());
+  if (!df.length) { showError("No rows found for the selected POU."); return; }
+
+  const cols = Object.keys(df[0]);
+  const paramPresent = PARAM_COLUMNS.filter(p=>cols.includes(p));
+  const pocMap = {};
+  if (state.pocDf) {
+    state.pocDf.forEach(row=>{
+      const id = String(row["ESA Project ID"]||"").trim();
+      if (!id) return;
+      const {pocs,projectHeadName,projectHeadEmail} = extractRowData(row);
+      pocMap[id] = { name:String(row["ESA Project Name"]||"").trim(), pocs, projectHeadName, projectHeadEmail };
+    });
+  }
+  df = df.map(row=>{
+    const id = String(row["ESA Project ID"]||"").trim();
+    const pm = pocMap[id]||{pocs:[],projectHeadName:"",projectHeadEmail:""};
+    const reds = paramPresent.filter(p=>classifyVal(row[p])==="red");
+    return {...row,
+      "ESA Project Name": String(row["ESA Project Name"]||"").trim()||pm.name||"",
+      POCs: pm.pocs, projectHeadName:pm.projectHeadName, projectHeadEmail:pm.projectHeadEmail,
+      OverallStatus: reds.length?"Red":"Green", RedParams:reds};
+  });
+
+  const total=df.length, greenCount=df.filter(r=>r.OverallStatus==="Green").length;
+  const pct=total>0?((greenCount/total)*100).toFixed(1)+"% ("+greenCount+"/"+total+")":"N/A";
+  const redRows=df.filter(r=>r.OverallStatus==="Red");
+  state.results={df,redRows,pct,total,greenCount};
+  state.step=2;
+  render();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  renderSteps();
+  const el = document.getElementById("stepContent");
+  if (state.step===0) el.innerHTML = renderStep0();
+  else if (state.step===1) el.innerHTML = renderStep1();
+  else if (state.step===2) el.innerHTML = renderStep2();
+  bindEvents();
+}
+
+function renderSteps() {
+  const labels = ["Upload files","Select POU","Review & send"];
+  document.getElementById("stepBar").innerHTML = labels.map((l,i)=>{
+    const cls = i<state.step?"done":i===state.step?"active":"";
+    return "<div class='step'>"
+      +"<div class='step-num "+cls+"'>"+(i<state.step?"✓":i+1)+"</div>"
+      +"<span class='step-label "+(i===state.step?"active":"")+"'>"+l+"</span>"
+      +(i<labels.length-1?"<div class='step-div'></div>":"")
+      +"</div>";
+  }).join("");
+}
+
+function dropzoneHTML(id, label, hint, loaded, fileName) {
+  return "<div class='dropzone"+(loaded?" loaded":"")+"' id='"+id+"' ondragover='event.preventDefault();this.classList.add(\"drag\")' ondragleave='this.classList.remove(\"drag\")' ondrop='handleDrop(event,\""+id+"\")'>"
+    +"<div class='dropzone-icon'>"+(loaded?"✅":"📂")+"</div>"
+    +(fileName
+      ?"<div class='loaded-name'>"+fileName+"</div><div class='dropzone-hint'>Click or drop to replace</div>"
+      :"<div class='dropzone-label'>"+label+"</div><div class='dropzone-hint'>"+hint+"</div>")
+    +"<input type='file' id='"+id+"_input' accept='.csv,.xlsx' style='display:none' onchange='handleFile(event,\""+id+"\")'>"
+    +"</div>";
+}
+
+function renderStep0() {
+  const azureReady = AZURE_CLIENT_ID !== "PASTE_CLIENT_ID_HERE";
+  return "<div class='grid2'>"
+    +"<div><div class='field-label'>1. PBI data extract</div>"
+    +dropzoneHTML("pbi","Drop PBI export here",".csv or .xlsx",!!state.pbiDf,state.pbiFile?.name)
+    +(state.pbiDf?"<div style='font-size:12px;color:#3B6D11;margin-top:6px'>✓ "+state.pbiDf.length+" rows loaded</div>":"")
+    +"</div>"
+    +"<div><div class='field-label'>2. POC mapping file</div>"
+    +dropzoneHTML("poc","Drop POC file here",".csv or .xlsx",!!state.pocDf,state.pocFile?.name)
+    +(state.pocDf?"<div style='font-size:12px;color:#3B6D11;margin-top:6px'>✓ "+state.pocDf.length+" rows loaded</div>":"")
+    +"</div></div>"
+    +(!azureReady?"<div class='alert alert-amber' style='margin-bottom:1rem'>Azure Client ID & Tenant ID not configured yet — mail send button will be disabled. Add them to the HTML file after IT provides them.</div>":"")
+    +"<button class='btn btn-primary' id='btnStep0' "+(state.pbiDf&&state.pocDf?"":"disabled")+">Continue →</button>";
+}
+
+function renderStep1() {
+  const chips = state.pouOptions.length>0
+    ? state.pouOptions.map(p=>"<div class='pou-chip"+(state.selectedPOU===p?" selected":"")+"' onclick='selectPOU(\""+p+"\")'>"+p+"</div>").join("")
+    : "<div class='muted' style='font-size:13px'>No POU values detected.</div>";
+  return "<div style='margin-bottom:1.5rem'>"
+    +"<div class='field-label'>Select Project Owning Unit (POU)</div>"
+    +"<div class='pou-chips'>"+chips+"</div>"
+    +(state.pouCol?"<div style='font-size:12px;color:#888;margin-top:8px'>Detected column: <span class='mono'>"+state.pouCol+"</span></div>":"<div class='alert alert-amber' style='margin-top:8px'>No POU column detected — all rows will be processed.</div>")
+    +"</div>"
+    +"<div style='display:flex;gap:12px'>"
+    +"<button class='btn' onclick='goStep(0)'>← Back</button>"
+    +"<button class='btn btn-primary' id='btnProcess' "+((state.selectedPOU||!state.pouCol)?"":"disabled")+">Process data →</button>"
+    +"</div>";
+}
+
+function renderStep2() {
+  const {redRows,pct,total,greenCount} = state.results;
+  const {to,cc} = getEmailFields();
+  const pou     = state.selectedPOU||"ISG BFS GROUP";
+  const subject = "Action Required: DMI Activities pending for "+pou;
+  const htmlBody = buildMailBody(redRows,pct,state.includeProjectHead);
+  const azureReady = AZURE_CLIENT_ID !== "PASTE_CLIENT_ID_HERE";
+
+  // Summary cards
+  let html = "<div class='cards'>"
+    +[{l:"Total projects",v:total},{l:"Green",v:greenCount},{l:"Red",v:redRows.length},{l:"Completion",v:pct}]
+    .map(c=>"<div class='card'><div class='card-label'>"+c.l+"</div><div class='card-val'>"+c.v+"</div></div>").join("")
+    +"</div>";
+
+  // Checkbox
+  html += "<div class='checkbox-wrap"+(state.includeProjectHead?" checked":"")+"' onclick='togglePH()'>"
+    +"<div class='checkbox-box"+(state.includeProjectHead?" checked":"")+"'>"+(state.includeProjectHead?"✓":"")+"</div>"
+    +"<div><div class='checkbox-title'>Include Project Head in CC</div><div class='checkbox-sub'>Project head from the POC file will be added to CC for each red project</div></div>"
+    +"</div>";
+
+  // Red table
+  if (redRows.length>0) {
+    html += "<div style='font-size:14px;font-weight:500;margin-bottom:8px'>Projects with red parameters ("+redRows.length+")</div>"
+      +"<div class='table-wrap'><table><thead><tr>"
+      +["ESA Project ID","ESA Project Name","POC(s)","Red count","Parameters in red"].map(h=>"<th>"+h+"</th>").join("")
+      +"</tr></thead><tbody>"
+      +redRows.map(r=>"<tr>"
+        +"<td class='mono'>"+( r["ESA Project ID"]||"")+"</td>"
+        +"<td>"+(r["ESA Project Name"]||"")+"</td>"
+        +"<td>"+r.POCs.map(p=>"<div><strong>"+p.name+"</strong>"+(p.email?" <span class='muted' style='font-size:12px'>"+p.email+"</span>":"")+"</div>").join("")+"</td>"
+        +"<td style='text-align:center'><span class='badge badge-red'>"+r.RedParams.length+"</span></td>"
+        +"<td>"+r.RedParams.map((p,i)=>"<span class='badge badge-red' style='margin:2px'>"+p+"</span>").join(" ")+"</td>"
+        +"</tr>").join("")
+      +"</tbody></table></div>";
+
+    // Mail panel
+    html += "<div class='mail-panel'>"
+      +"<div class='mail-panel-head'>Mail details</div>"
+      +"<div class='mail-row'><span class='mail-row-label'>To</span><span class='mail-row-val'>"+(to.length>0?to.join(", "):"<span style='color:#A32D2D'>No POC emails found</span>")+"</span></div>"
+      +"<div class='mail-row'><span class='mail-row-label'>CC</span><span class='mail-row-val'>"+cc.join(", ")+"</span></div>"
+      +"<div class='mail-row'><span class='mail-row-label'>Subject</span><span class='mail-row-val'>"+subject+"</span></div>"
+      +"<div class='mail-actions'>"
+      +"<button class='btn btn-primary' id='btnSend' "+(azureReady&&to.length>0?"":"disabled")+">✉ Send Mail</button>"
+      +(!azureReady?"<span style='font-size:12px;color:#854F0B'>Azure not configured — add Client ID & Tenant ID to the HTML file</span>":"")
+      +"<button class='btn' id='btnPreview'>"+(state.showPreview?"Hide":"Preview")+" mail</button>"
+      +"<button class='btn' id='btnExcel'>Download Excel</button>"
+      +"<button class='btn' style='color:#888' id='btnReset'>Start over</button>"
+      +"</div></div>";
+
+    if (state.showPreview) {
+      html += "<div class='preview-body'>"+buildMailBody(redRows,pct,state.includeProjectHead)+"</div>";
+    }
+  } else {
+    html += "<div class='alert alert-green'>No red projects found — no follow-up mail required.</div>"
+      +"<button class='btn' id='btnReset'>Start over</button>";
+  }
+  return html;
+}
+
+// ── EVENT BINDING ─────────────────────────────────────────────────────────────
+function bindEvents() {
+  const s0 = document.getElementById("btnStep0");
+  if (s0) s0.onclick = ()=>{ goStep(1); };
+  const bp = document.getElementById("btnProcess");
+  if (bp) bp.onclick = ()=>processData();
+  const bs = document.getElementById("btnSend");
+  if (bs) bs.onclick = ()=>sendMail();
+  const bpr = document.getElementById("btnPreview");
+  if (bpr) bpr.onclick = ()=>{ state.showPreview=!state.showPreview; render(); };
+  const bx = document.getElementById("btnExcel");
+  if (bx) bx.onclick = ()=>downloadExcel();
+  const br = document.getElementById("btnReset");
+  if (br) br.onclick = ()=>resetAll();
+  // dropzone clicks
+  ["pbi","poc"].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.onclick=()=>document.getElementById(id+"_input").click();
+  });
+}
+
+function goStep(n) { state.step=n; render(); }
+function selectPOU(p) { state.selectedPOU=p; render(); }
+function togglePH() { state.includeProjectHead=!state.includeProjectHead; render(); }
+function resetAll() {
+  state={...state,step:0,pbiDf:null,pocDf:null,pbiFile:null,pocFile:null,
+    pouCol:null,pouOptions:[],selectedPOU:"",results:null,showPreview:false};
+  showError(""); showSuccess(""); render();
+}
+
+async function handleFile(e, id) {
+  const file = e.target.files[0]; if(!file) return;
+  showError("");
+  try {
+    const data = await readFile(file);
+    const clean = data.filter(r=>!Object.values(r).some(v=>String(v).includes("Applied filters")));
+    if (id==="pbi") {
+      state.pbiFile=file; state.pbiDf=clean;
+      const cols=Object.keys(clean[0]||{});
+      state.pouCol=detectPOUCol(cols);
+      if(state.pouCol){
+        state.pouOptions=[...new Set(clean.map(r=>String(r[state.pouCol]||"").trim()).filter(Boolean))].sort();
+        if(state.pouOptions.length===1) state.selectedPOU=state.pouOptions[0];
+      }
+    } else {
+      state.pocFile=file; state.pocDf=data;
+    }
+  } catch(err) { showError("Could not parse file: "+err.message); }
+  render();
+}
+
+function handleDrop(e, id) {
+  e.preventDefault();
+  document.getElementById(id).classList.remove("drag");
+  const file=e.dataTransfer.files[0]; if(!file) return;
+  const input=document.getElementById(id+"_input");
+  const dt=new DataTransfer(); dt.items.add(file);
+  input.files=dt.files;
+  handleFile({target:{files:[file]}},id);
+}
+
+async function downloadExcel() {
+  const {df,redRows}=state.results;
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(
+    df.map(r=>{const o={};Object.keys(r).forEach(k=>{if(!["RedParams","POCs","projectHeadName","projectHeadEmail"].includes(k))o[k]=r[k];});return o;})
+  ),"Full_Extract");
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(
+    redRows.map(r=>({
+      "ESA Project ID":r["ESA Project ID"],
+      "ESA Project Name":r["ESA Project Name"],
+      "POC Names":r.POCs.map(p=>p.name).join(", "),
+      "POC Emails":r.POCs.map(p=>p.email).filter(Boolean).join(", "),
+      "Project Head":r.projectHeadName||"",
+      "Red Count":r.RedParams.length,
+      "Parameters in Red":r.RedParams.join(", "),
+    }))
+  ),"POC_Followups");
+  XLSX.writeFile(wb,"DeliveryEx_Followup_"+new Date().toISOString().slice(0,10)+".xlsx");
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────────
+initMSAL();
+render();
+</script>
+</body>
+</html>
